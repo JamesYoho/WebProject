@@ -52,44 +52,6 @@ export function navigateTo(screen: ScreenName): void {
 
     root.innerHTML = '';
 
-    const user = getCurrentUser();
-
-    // Render the temporary Demo Role Toggle bar whenever a user is logged in
-    if (user) {
-        const isModerator = user.role === 'moderator';
-        const demoBar = document.createElement('div');
-        demoBar.className = 'd-flex justify-content-between align-items-center bg-dark text-light border border-secondary rounded p-3 mb-4 mx-auto';
-        demoBar.style.maxWidth = '540px';
-        demoBar.innerHTML = `
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold">${escapeHtml(user.username)}</span>
-                <span class="badge" style="background-color: ${isModerator ? '#E50914' : '#6c757d'};">
-                    ${isModerator ? 'Moderator' : 'Normal Player'}
-                </span>
-            </div>
-            <div class="form-check form-switch m-0">
-                <input class="form-check-input" type="checkbox" role="switch" id="role-toggle-switch" ${isModerator ? 'checked' : ''}>
-                <label class="form-check-label small text-warning" for="role-toggle-switch">
-                    Moderator Mode
-                </label>
-            </div>
-        `;
-        root.appendChild(demoBar);
-
-        const toggle = demoBar.querySelector('#role-toggle-switch') as HTMLInputElement;
-        toggle.addEventListener('change', async () => {
-            try {
-                const newRole = toggle.checked ? 'moderator' : 'player';
-                const updatedUser = await apiSetUserRole(newRole);
-                saveUser(updatedUser);
-                navigateTo('home');
-            } catch (error) {
-                toggle.checked = !toggle.checked;
-                showError(error);
-            }
-        });
-    }
-
     // Create dedicated container for the active screen so the top bar isn't overwritten
     const screenContainer = document.createElement('div');
     root.appendChild(screenContainer);

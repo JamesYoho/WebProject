@@ -40,17 +40,19 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
         try {
             const lobby: LobbyState = await apiGetLobby(matchId);
 
-            if (lobby.match.status === 'drawing') {
+            const phase = lobby.playerState?.phase;
+            
+            if (phase === 'drawing') {
                 stopLobbyPolling();
                 navigateTo('draw');
                 return;
             }
-            if (lobby.match.status === 'guessing') {
+            if (phase === 'waiting_draw' || phase === 'guessing' || phase === 'waiting_guess') {
                 stopLobbyPolling();
                 navigateTo('guess');
                 return;
             }
-            if (lobby.match.status === 'finished') {
+            if (phase === 'results') {
                 stopLobbyPolling();
                 navigateTo('scorecard');
                 return;

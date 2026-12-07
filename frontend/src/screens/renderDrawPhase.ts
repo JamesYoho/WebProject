@@ -17,13 +17,21 @@ export async function renderDrawPhase(container: HTMLElement, matchId: number): 
     let timeLeft = secondsPerRound;
 
     container.innerHTML = `
-        <div class="text-center">
+        <div class="mx-auto text-center px-2" style="max-width: 560px;">
             <h3 id="prompt-header" class="mb-2">Prompt: <span class="text-danger">${escapeHtml(prompts[0]?.word ?? "")}</span></h3>
-            <p id="timer-display" class="fs-5">Time left: ${secondsPerRound}s (Round 1 of ${prompts.length})</p>
-            <canvas id="draw-canvas" width="450" height="320" class="mb-3"></canvas>
-            <div>
-                <button id="clear-btn" class="btn btn-secondary me-2">Clear Canvas</button>
-                <button id="next-btn" class="btn btn-danger">Save & Next Prompt</button>
+            <p id="timer-display" class="fs-5 mb-3">Time left: ${secondsPerRound}s (Round 1 of ${prompts.length})</p>
+            <div class="mx-auto mb-3 w-100">
+                <canvas
+                    id="draw-canvas"
+                    width="450"
+                    height="320"
+                    class="w-100 h-auto d-block rounded border border-secondary bg-white shadow-sm"
+                    style="aspect-ratio: 450 / 320; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair;"
+                ></canvas>
+            </div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button id="clear-btn" class="btn btn-secondary flex-fill">Clear Canvas</button>
+                <button id="next-btn" class="btn btn-danger flex-fill">Save & Next Prompt</button>
             </div>
         </div>
     `;
