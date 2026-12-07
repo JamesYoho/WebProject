@@ -83,12 +83,17 @@ def create_moderator(username, password):
     username = username.strip()
     if not username or not password:
         raise click.ClickException('Username and password are required.')
-    user = db.session.scalar(db.select(User).filter_by(username=username))
-    if user is None:
-        user = User(username=username, password_hash=generate_password_hash(password))
-        db.session.add(user)
-    user.role = UserRole.MODERATOR
-    user.password_hash = generate_password_hash(password)
+    # Read only the ID so legacy role names do not prevent updating an account.
+    user_id = db.session.scalar(db.select(User.id).filter_by(username=username))
+    password_hash = generate_password_hash(password)
+    if user_id is None:
+        db.session.add(User(username=username, password_hash=password_hash, role=UserRole.MODERATOR))
+    else:
+        db.session.execute(
+            db.update(User).where(User.id == user_id).values(
+                role=UserRole.MODERATOR, password_hash=password_hash
+            )
+        )
     db.session.commit()
     click.echo(f'Moderator {username} is ready.')
 
