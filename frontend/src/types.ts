@@ -34,10 +34,15 @@ export interface Participant {
     gameRole: GameRole;
 }
 
+export interface PlayerState {
+    phase: 'lobby' | 'drawing' | 'waiting_draw' | 'guessing' | 'waiting_guess' | 'results';
+    waitingFor: string | null;
+}
+
 export interface LobbyState {
     match: Match;
     participants: Participant[];
-    words: string[];
+    playerState?: PlayerState;
 }
 
 export interface Prompt {
@@ -62,6 +67,13 @@ export interface DrawingToGuess {
     imageB64: string;
 }
 
+export interface DrawingsToGuessResponse {
+    ready: boolean;
+    waitingFor: string | null;
+    drawerUsername: string | null;
+    drawings: { drawingId: number; imageB64: string }[];
+}
+
 export interface GuessSubmission {
     drawingId: number;
     guessText: string;
@@ -69,8 +81,8 @@ export interface GuessSubmission {
 
 export interface SubmitGuessesPayload {
     matchId: number;
-    guesserId: number;
-    guesses: GuessSubmission[];
+    guesserId?: number; // or delete this line
+    guesses: { drawingId: number; guessText: string }[];
 }
 
 export interface RoundResult {
@@ -87,4 +99,35 @@ export interface MatchResults {
     winningTeamId: number;
     teamScores: Record<number, number>;
     rounds: RoundResult[];
+}
+
+export interface TeamStanding {
+    teamId: number;
+    members: string[];
+    score: number;
+    total: number;
+}
+
+export interface MatchResultsResponse {
+    teamReady: boolean;
+    waitingForTeammate?: string;
+    matchId?: number;
+    myTeamId?: number;
+    myTeamMembers?: string[];
+    myTeamScore?: number;
+    myTeamTotal?: number;
+    rounds?: {
+        promptWord: string;
+        imageB64: string;
+        drawerUsername: string;
+        guesserUsername: string;
+        guessText: string;
+        isCorrect: boolean;
+    }[];
+    allTeamsFinished?: boolean;
+    completedTeams?: number;
+    totalTeams?: number;
+    waitingOnTeams?: { teamId: number; members: string[] }[];
+    winningTeamIds?: number[];
+    leaderboard?: TeamStanding[];
 }

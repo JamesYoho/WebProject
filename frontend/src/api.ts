@@ -1,4 +1,4 @@
-import { User, LobbyState, Prompt, SubmitDrawingsPayload, DrawingToGuess, SubmitGuessesPayload, MatchResults } from './types';
+import { User, LobbyState, Prompt, SubmitDrawingsPayload, DrawingToGuess, DrawingsToGuessResponse, SubmitGuessesPayload, MatchResults, MatchResultsResponse } from './types';
 
 export class ApiError extends Error {
     constructor(message: string, public status: number) { super(message); }
@@ -35,6 +35,8 @@ export const apiStart = (id: number, difficulty: number, drawTime: number) =>
 export const apiGetPrompts = (id: number) => request<Prompt[]>(`/match/${id}/prompts`);
 export const apiSubmitDrawings = (payload: SubmitDrawingsPayload) => request<void>(`/match/${payload.matchId}/drawings`, 'POST', payload);
 export const apiGetDrawingsToGuess = (id: number) => request<DrawingToGuess[]>(`/match/${id}/drawings`);
+export const apiGetDrawings = (matchId: number) => request<DrawingsToGuessResponse>(`/match/${matchId}/drawings`, 'GET');
+
+export const apiGetResults = (matchId: number) => request<MatchResultsResponse>(`/match/${matchId}/results`, 'GET');
 export const apiSubmitGuesses = (payload: SubmitGuessesPayload) => request<void>(`/match/${payload.matchId}/guesses`, 'POST', payload);
-export const apiGetResults = (id: number) => request<MatchResults>(`/match/${id}/results`);
 export const apiSetUserRole = (role: 'player' | 'moderator') => request<User>('/auth/role', 'POST', { role });
