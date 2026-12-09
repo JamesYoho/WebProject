@@ -69,7 +69,7 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
                             ${p.userId === lobby.match.ownerId ? '<span class="badge bg-warning text-dark ms-2">Host</span>' : ''}
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-secondary">Team ${p.teamId} (${escapeHtml(p.gameRole)})</span>
+                            <span class="badge bg-secondary">Team ${p.teamId}</span>
                             ${canKick ? `<button class="btn btn-sm btn-outline-danger kick-btn" data-user-id="${p.userId}">Kick</button>` : ''}
                         </div>
                     </li>

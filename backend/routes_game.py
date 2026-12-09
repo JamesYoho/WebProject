@@ -140,8 +140,8 @@ def set_word_bank():
         abort(403, description='Only moderators can change, add, or remove words.')
 
     raw_words = (request.get_json() or {}).get('words')
-    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 50:
-        abort(400, description='Enter 1–50 words.')
+    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 100:
+        abort(400, description='Enter 1–100 words.')
 
     cleaned = []
     seen = set()
@@ -472,6 +472,26 @@ def submit_guesses(match_id: int):
     db.session.commit()
     return jsonify({"status": "ok"})
 
+def serialize_team_rounds(match, members):
+    member_ids = {m.user_id for m in members}
+    team_drawings = [d for d in match.drawings if d.drawer_id in member_ids]
+    rounds = []
+    score = 0
+    for d in team_drawings:
+        guess_text = d.guess.guess_text if d.guess else "(No guess)"
+        is_correct = bool(d.guess and d.guess.is_correct)
+        if is_correct:
+            score += 1
+        rounds.append({
+            "promptWord": d.prompt.word,
+            "imageB64": d.image_b64,
+            "drawerUsername": d.drawer.username if d.drawer else "Player",
+            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
+            "guessText": guess_text,
+            "isCorrect": is_correct
+        })
+    return rounds, score
+
 
 @game_bp.route('/match/<int:match_id>/results', methods=['GET'])
 def get_results(match_id: int):
@@ -492,24 +512,7 @@ def get_results(match_id: int):
             "waitingForTeammate": teammate.user.username if teammate else "your teammate"
         })
 
-    # Build your team's round breakdown
-    my_member_ids = {m.user_id for m in my_members}
-    my_team_drawings = [d for d in match.drawings if d.drawer_id in my_member_ids]
-    rounds = []
-    my_score = 0
-    for d in my_team_drawings:
-        guess_text = d.guess.guess_text if d.guess else "(No guess)"
-        is_correct = bool(d.guess and d.guess.is_correct)
-        if is_correct:
-            my_score += 1
-        rounds.append({
-            "promptWord": d.prompt.word,
-            "imageB64": d.image_b64,
-            "drawerUsername": d.drawer.username if d.drawer else "Player",
-            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
-            "guessText": guess_text,
-            "isCorrect": is_correct
-        })
+    my_rounds, my_score = serialize_team_rounds(match, my_members)
 
     # Gate 3: Check whether all other teams have finished
     waiting_on_teams = []
@@ -519,14 +522,13 @@ def get_results(match_id: int):
         if not is_team_finished(match, settings, members):
             waiting_on_teams.append({"teamId": tid, "members": member_names})
             continue
-        m_ids = {m.user_id for m in members}
-        t_drawings = [d for d in match.drawings if d.drawer_id in m_ids]
-        t_score = sum(1 for d in t_drawings if d.guess and d.guess.is_correct)
+        t_rounds, t_score = serialize_team_rounds(match, members)
         leaderboard.append({
             "teamId": tid,
             "members": member_names,
             "score": t_score,
-            "total": len(t_drawings)
+            "total": len(t_rounds),
+            "rounds": t_rounds
         })
 
     all_finished = len(waiting_on_teams) == 0 and len(teams) > 0
@@ -545,8 +547,8 @@ def get_results(match_id: int):
         "myTeamId": me.team_id,
         "myTeamMembers": [m.user.username for m in my_members],
         "myTeamScore": my_score,
-        "myTeamTotal": len(my_team_drawings),
-        "rounds": rounds,
+        "myTeamTotal": len(my_rounds),
+        "rounds": my_rounds,
         "allTeamsFinished": all_finished,
         "completedTeams": len(teams) - len(waiting_on_teams),
         "totalTeams": len(teams),
