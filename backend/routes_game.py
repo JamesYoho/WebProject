@@ -4,7 +4,7 @@ from collections import defaultdict
 from flask import Blueprint, request, jsonify, g, abort
 from models import (
     db, Match, Participant, Prompt, Drawing, Guess,
-    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer
+    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer, MatchRematch
 )
 from sqlalchemy.sql import func
 
@@ -140,8 +140,8 @@ def set_word_bank():
         abort(403, description='Only moderators can change, add, or remove words.')
 
     raw_words = (request.get_json() or {}).get('words')
-    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 50:
-        abort(400, description='Enter 1–50 words.')
+    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 100:
+        abort(400, description='Enter 1–100 words.')
 
     cleaned = []
     seen = set()
@@ -472,6 +472,26 @@ def submit_guesses(match_id: int):
     db.session.commit()
     return jsonify({"status": "ok"})
 
+def serialize_team_rounds(match, members):
+    member_ids = {m.user_id for m in members}
+    team_drawings = [d for d in match.drawings if d.drawer_id in member_ids]
+    rounds = []
+    score = 0
+    for d in team_drawings:
+        guess_text = d.guess.guess_text if d.guess else "(No guess)"
+        is_correct = bool(d.guess and d.guess.is_correct)
+        if is_correct:
+            score += 1
+        rounds.append({
+            "promptWord": d.prompt.word,
+            "imageB64": d.image_b64,
+            "drawerUsername": d.drawer.username if d.drawer else "Player",
+            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
+            "guessText": guess_text,
+            "isCorrect": is_correct
+        })
+    return rounds, score
+
 
 @game_bp.route('/match/<int:match_id>/results', methods=['GET'])
 def get_results(match_id: int):
@@ -492,24 +512,7 @@ def get_results(match_id: int):
             "waitingForTeammate": teammate.user.username if teammate else "your teammate"
         })
 
-    # Build your team's round breakdown
-    my_member_ids = {m.user_id for m in my_members}
-    my_team_drawings = [d for d in match.drawings if d.drawer_id in my_member_ids]
-    rounds = []
-    my_score = 0
-    for d in my_team_drawings:
-        guess_text = d.guess.guess_text if d.guess else "(No guess)"
-        is_correct = bool(d.guess and d.guess.is_correct)
-        if is_correct:
-            my_score += 1
-        rounds.append({
-            "promptWord": d.prompt.word,
-            "imageB64": d.image_b64,
-            "drawerUsername": d.drawer.username if d.drawer else "Player",
-            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
-            "guessText": guess_text,
-            "isCorrect": is_correct
-        })
+    my_rounds, my_score = serialize_team_rounds(match, my_members)
 
     # Gate 3: Check whether all other teams have finished
     waiting_on_teams = []
@@ -519,14 +522,13 @@ def get_results(match_id: int):
         if not is_team_finished(match, settings, members):
             waiting_on_teams.append({"teamId": tid, "members": member_names})
             continue
-        m_ids = {m.user_id for m in members}
-        t_drawings = [d for d in match.drawings if d.drawer_id in m_ids]
-        t_score = sum(1 for d in t_drawings if d.guess and d.guess.is_correct)
+        t_rounds, t_score = serialize_team_rounds(match, members)
         leaderboard.append({
             "teamId": tid,
             "members": member_names,
             "score": t_score,
-            "total": len(t_drawings)
+            "total": len(t_rounds),
+            "rounds": t_rounds
         })
 
     all_finished = len(waiting_on_teams) == 0 and len(teams) > 0
@@ -539,14 +541,18 @@ def get_results(match_id: int):
         top_score = leaderboard[0]["score"]
         winning_team_ids = [row["teamId"] for row in leaderboard if row["score"] == top_score]
 
+    rematch_link = db.session.get(MatchRematch, match.id)
+
     return jsonify({
         "teamReady": True,
         "matchId": match.id,
+        "isHost": settings is not None and settings.owner_id == g.user.id,
+        "rematchMatchId": rematch_link.new_match_id if rematch_link else None,
         "myTeamId": me.team_id,
         "myTeamMembers": [m.user.username for m in my_members],
         "myTeamScore": my_score,
-        "myTeamTotal": len(my_team_drawings),
-        "rounds": rounds,
+        "myTeamTotal": len(my_rounds),
+        "rounds": my_rounds,
         "allTeamsFinished": all_finished,
         "completedTeams": len(teams) - len(waiting_on_teams),
         "totalTeams": len(teams),
@@ -554,3 +560,59 @@ def get_results(match_id: int):
         "winningTeamIds": winning_team_ids,
         "leaderboard": leaderboard if all_finished else []
     })
+
+@game_bp.route('/match/<int:match_id>/rematch', methods=['POST'])
+def create_rematch(match_id: int):
+    match, settings = owned_game(match_id)
+    if match.status != MatchStatus.FINISHED:
+        abort(409, description='Finish the current game before starting a rematch.')
+
+    existing_link = db.session.get(MatchRematch, match_id)
+    if existing_link is not None:
+        return get_lobby(existing_link.new_match_id)
+
+    code = generate_room_code()
+    while db.session.scalar(db.select(Match).filter_by(room_code=code)):
+        code = generate_room_code()
+
+    new_match = Match(room_code=code, status=MatchStatus.LOBBY)
+    db.session.add(new_match)
+    db.session.flush()
+
+    db.session.add(MatchSettings(
+        match_id=new_match.id,
+        owner_id=settings.owner_id,
+        prompt_ids=[],
+        difficulty=settings.difficulty,
+        draw_time=settings.draw_time,
+    ))
+
+    for p in sorted(match.participants, key=lambda x: (x.team_id, x.user_id)):
+        db.session.add(Participant(
+            user_id=p.user_id,
+            match_id=new_match.id,
+            team_id=p.team_id,
+            game_role=p.game_role,
+        ))
+
+    db.session.add(MatchRematch(old_match_id=match.id, new_match_id=new_match.id))
+    db.session.commit()
+    return get_lobby(new_match.id)
+
+
+@game_bp.route('/match/<int:match_id>/leave', methods=['POST'])
+def leave_lobby(match_id: int):
+    match = db.get_or_404(Match, match_id)
+    settings = db.session.get(MatchSettings, match_id)
+    if match.status != MatchStatus.LOBBY:
+        abort(409, description='You can only leave while in the lobby.')
+    if settings and settings.owner_id == g.user.id:
+        abort(400, description='The host cannot leave their own lobby.')
+
+    participant = db.session.scalar(
+        db.select(Participant).filter_by(match_id=match_id, user_id=g.user.id)
+    )
+    if participant is not None:
+        db.session.delete(participant)
+        db.session.commit()
+    return jsonify(status='ok')

@@ -106,6 +106,7 @@ export interface TeamStanding {
     members: string[];
     score: number;
     total: number;
+    rounds: RoundResult[];
 }
 
 export interface MatchResultsResponse {
@@ -116,18 +117,13 @@ export interface MatchResultsResponse {
     myTeamMembers?: string[];
     myTeamScore?: number;
     myTeamTotal?: number;
-    rounds?: {
-        promptWord: string;
-        imageB64: string;
-        drawerUsername: string;
-        guesserUsername: string;
-        guessText: string;
-        isCorrect: boolean;
-    }[];
+    rounds: RoundResult[];
     allTeamsFinished?: boolean;
     completedTeams?: number;
     totalTeams?: number;
     waitingOnTeams?: { teamId: number; members: string[] }[];
     winningTeamIds?: number[];
     leaderboard?: TeamStanding[];
+    isHost?: boolean;
+    rematchMatchId?: number | null;
 }

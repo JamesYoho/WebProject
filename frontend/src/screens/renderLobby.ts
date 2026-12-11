@@ -69,7 +69,7 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
                             ${p.userId === lobby.match.ownerId ? '<span class="badge bg-warning text-dark ms-2">Host</span>' : ''}
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-secondary">Team ${p.teamId} (${escapeHtml(p.gameRole)})</span>
+                            <span class="badge bg-secondary">Team ${p.teamId} </span>
                             ${canKick ? `<button class="btn btn-sm btn-outline-danger kick-btn" data-user-id="${p.userId}">Kick</button>` : ''}
                         </div>
                     </li>
@@ -77,7 +77,7 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
             }).join('');
 
             const hostControlsHtml = (isHost && lobby.match.status === 'lobby') ? `
-                <div class="mt-4 pt-3 border-top border-secondary">
+                <div class="mt-4 pt-3 border-bottom border-secondary">
                     <h6 class="text-secondary text-uppercase small fw-bold mb-3">Host Settings</h6>
                     <div class="d-flex gap-3 mb-3">
                         <div class="w-50">
@@ -98,6 +98,11 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
                             </select>
                         </div>
                     </div>
+                </div>
+            ` : ``;
+
+            const startDisplay = (isHost && lobby.match.status === 'lobby') ? `
+                <div class="mt-4 pt-3 border-top border-secondary">
                     <button id="start-game-btn" class="btn w-100 fw-bold py-2" style="background-color: #dc3545; color: white; border: none;">
                         Start Game
                     </button>
@@ -112,12 +117,13 @@ export async function renderLobby(container: HTMLElement, matchId: number): Prom
                         <h3 class="m-0">Room Code: <span class="text-warning fw-bold">${escapeHtml(lobby.match.roomCode)}</span></h3>
                         <button id="leave-lobby-btn" class="btn btn-sm btn-outline-secondary">Leave</button>
                     </div>
+                    ${hostControlsHtml}
                     <p id="lobby-error" class="text-danger small m-0 mb-2"></p>
                     <h6 class="text-secondary mb-2">Players (${lobby.participants.length})</h6>
                     <ul class="list-group mb-2">
                         ${participantItems}
                     </ul>
-                    ${hostControlsHtml}
+                    ${startDisplay}
                 </div>
             `;
 
