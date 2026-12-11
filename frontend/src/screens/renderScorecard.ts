@@ -1,11 +1,12 @@
 import { escapeHtml, errorText } from '../ui';
-import { apiGetResults } from '../api';
+import { apiGetResults, apiRematch } from '../api';
 import { MatchResultsResponse, RoundResult, TeamStanding } from '../types';
-import { navigateTo, onScreenLeave, isScreenActive } from '../main';
+import { navigateTo, enterMatch, onScreenLeave, isScreenActive } from '../main';
 
 export async function renderScorecard(container: HTMLElement, matchId: number): Promise<void> {
     let pollTimer: number | null = null;
     let disposed = false;
+    let renderedFinal = false;
     let selectedTeamId: number | null = null;
     let latestData: MatchResultsResponse | null = null;
 
@@ -21,11 +22,28 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
         stopPolling();
     });
 
+    function showRematchBanner(newMatchId: number): void {
+        const slot = document.getElementById('rematch-banner-slot');
+        if (!slot) return;
+        slot.innerHTML = `
+            <div class="alert alert-success bg-dark text-light border-success d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <div>
+                    <strong>Next round is ready!</strong>
+                    <div class="small text-secondary">The host reopened the lobby with the same teams.</div>
+                </div>
+                <button id="join-rematch-btn" class="btn btn-success fw-bold">Join Next Round</button>
+            </div>
+        `;
+        document.getElementById('join-rematch-btn')?.addEventListener('click', () => {
+            stopPolling();
+            enterMatch(newMatchId);
+        });
+    }
+
     function getTeamTabs(data: MatchResultsResponse): TeamStanding[] {
         if (data.allTeamsFinished && data.leaderboard && data.leaderboard.length > 0) {
             return data.leaderboard;
         }
-        // Before all teams finish, only your own team's drawings are unlocked
         return [{
             teamId: data.myTeamId ?? 1,
             members: data.myTeamMembers ?? [],
@@ -72,7 +90,6 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
         if (!activeTeam) return;
         selectedTeamId = activeTeam.teamId;
 
-        // Highlight active tab button
         container.querySelectorAll<HTMLButtonElement>('.team-tab-btn').forEach(btn => {
             const tid = Number(btn.dataset.teamId);
             const isActive = tid === activeTeam.teamId;
@@ -107,7 +124,6 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
             selectedTeamId = data.myTeamId ?? 1;
         }
 
-        // Cross-team section: Waiting Banner OR Final Leaderboard
         let crossTeamHtml = '';
         if (!data.allTeamsFinished) {
             const waitingList = (data.waitingOnTeams ?? [])
@@ -159,7 +175,6 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
             `;
         }
 
-        // Build tab buttons: unlocked teams + disabled pills for teams still playing
         const unlockedTabs = getTeamTabs(data);
         const unlockedIds = new Set(unlockedTabs.map(t => t.teamId));
 
@@ -191,15 +206,24 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
                 `).join('')
             : '';
 
+        const playAgainBtnHtml = data.allTeamsFinished && data.isHost
+            ? `<button id="play-again-btn" class="btn btn-sm btn-danger fw-bold">Play Again</button>`
+            : '';
+
         container.innerHTML = `
             <div class="mx-auto" style="max-width: 820px;">
+                <div id="rematch-banner-slot"></div>
                 ${crossTeamHtml}
                 <div class="card bg-dark text-light border-secondary overflow-hidden mb-4">
                     <div class="card-header bg-dark border-secondary p-3">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <h4 class="m-0">Drawing Results</h4>
-                            <button id="back-home-btn" class="btn btn-sm btn-outline-light">Back to Home</button>
+                            <div class="d-flex gap-2">
+                                ${playAgainBtnHtml}
+                                <button id="back-home-btn" class="btn btn-sm btn-outline-light">Back to Home</button>
+                            </div>
                         </div>
+                        <p id="rematch-error" class="text-danger small mb-2 d-none"></p>
                         <div class="d-flex flex-nowrap gap-2 overflow-auto pb-1">
                             ${unlockedButtonsHtml}
                             ${lockedButtonsHtml}
@@ -215,12 +239,29 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
             </div>
         `;
 
-        // Wire tab clicks without triggering a full re-render
         container.querySelectorAll<HTMLButtonElement>('.team-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 selectedTeamId = Number(btn.dataset.teamId);
                 if (latestData) renderSelectedTeamPanel(latestData);
             });
+        });
+
+        document.getElementById('play-again-btn')?.addEventListener('click', async () => {
+            const btn = document.getElementById('play-again-btn') as HTMLButtonElement | null;
+            const errEl = document.getElementById('rematch-error');
+            if (btn) btn.disabled = true;
+            try {
+                const lobby = await apiRematch(matchId);
+                if (disposed) return;
+                stopPolling();
+                enterMatch(lobby.match.id);
+            } catch (error) {
+                if (btn) btn.disabled = false;
+                if (errEl) {
+                    errEl.textContent = errorText(error);
+                    errEl.classList.remove('d-none');
+                }
+            }
         });
 
         document.getElementById('back-home-btn')?.addEventListener('click', () => {
@@ -229,6 +270,10 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
         });
 
         renderSelectedTeamPanel(data);
+
+        if (data.rematchMatchId) {
+            showRematchBanner(data.rematchMatchId);
+        }
     }
 
     async function loadResults(): Promise<void> {
@@ -253,12 +298,23 @@ export async function renderScorecard(container: HTMLElement, matchId: number): 
                 return;
             }
 
-            if (!data.allTeamsFinished) {
-                if (pollTimer === null) pollTimer = window.setInterval(loadResults, 2000);
-            } else {
-                stopPolling();
+            if (data.allTeamsFinished) {
+                if (!renderedFinal) {
+                    renderedFinal = true;
+                    renderView(data);
+                } else if (data.rematchMatchId) {
+                    showRematchBanner(data.rematchMatchId);
+                }
+
+                if (data.rematchMatchId || data.isHost) {
+                    stopPolling();
+                } else if (pollTimer === null) {
+                    pollTimer = window.setInterval(loadResults, 2500);
+                }
+                return;
             }
 
+            if (pollTimer === null) pollTimer = window.setInterval(loadResults, 2000);
             renderView(data);
         } catch (error) {
             stopPolling();

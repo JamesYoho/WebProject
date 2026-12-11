@@ -124,4 +124,6 @@ export interface MatchResultsResponse {
     waitingOnTeams?: { teamId: number; members: string[] }[];
     winningTeamIds?: number[];
     leaderboard?: TeamStanding[];
+    isHost?: boolean;
+    rematchMatchId?: number | null;
 }

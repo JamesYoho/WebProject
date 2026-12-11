@@ -4,7 +4,7 @@ from collections import defaultdict
 from flask import Blueprint, request, jsonify, g, abort
 from models import (
     db, Match, Participant, Prompt, Drawing, Guess,
-    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer
+    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer, MatchRematch
 )
 from sqlalchemy.sql import func
 
@@ -541,9 +541,13 @@ def get_results(match_id: int):
         top_score = leaderboard[0]["score"]
         winning_team_ids = [row["teamId"] for row in leaderboard if row["score"] == top_score]
 
+    rematch_link = db.session.get(MatchRematch, match.id)
+
     return jsonify({
         "teamReady": True,
         "matchId": match.id,
+        "isHost": settings is not None and settings.owner_id == g.user.id,
+        "rematchMatchId": rematch_link.new_match_id if rematch_link else None,
         "myTeamId": me.team_id,
         "myTeamMembers": [m.user.username for m in my_members],
         "myTeamScore": my_score,
@@ -556,3 +560,59 @@ def get_results(match_id: int):
         "winningTeamIds": winning_team_ids,
         "leaderboard": leaderboard if all_finished else []
     })
+
+@game_bp.route('/match/<int:match_id>/rematch', methods=['POST'])
+def create_rematch(match_id: int):
+    match, settings = owned_game(match_id)
+    if match.status != MatchStatus.FINISHED:
+        abort(409, description='Finish the current game before starting a rematch.')
+
+    existing_link = db.session.get(MatchRematch, match_id)
+    if existing_link is not None:
+        return get_lobby(existing_link.new_match_id)
+
+    code = generate_room_code()
+    while db.session.scalar(db.select(Match).filter_by(room_code=code)):
+        code = generate_room_code()
+
+    new_match = Match(room_code=code, status=MatchStatus.LOBBY)
+    db.session.add(new_match)
+    db.session.flush()
+
+    db.session.add(MatchSettings(
+        match_id=new_match.id,
+        owner_id=settings.owner_id,
+        prompt_ids=[],
+        difficulty=settings.difficulty,
+        draw_time=settings.draw_time,
+    ))
+
+    for p in sorted(match.participants, key=lambda x: (x.team_id, x.user_id)):
+        db.session.add(Participant(
+            user_id=p.user_id,
+            match_id=new_match.id,
+            team_id=p.team_id,
+            game_role=p.game_role,
+        ))
+
+    db.session.add(MatchRematch(old_match_id=match.id, new_match_id=new_match.id))
+    db.session.commit()
+    return get_lobby(new_match.id)
+
+
+@game_bp.route('/match/<int:match_id>/leave', methods=['POST'])
+def leave_lobby(match_id: int):
+    match = db.get_or_404(Match, match_id)
+    settings = db.session.get(MatchSettings, match_id)
+    if match.status != MatchStatus.LOBBY:
+        abort(409, description='You can only leave while in the lobby.')
+    if settings and settings.owner_id == g.user.id:
+        abort(400, description='The host cannot leave their own lobby.')
+
+    participant = db.session.scalar(
+        db.select(Participant).filter_by(match_id=match_id, user_id=g.user.id)
+    )
+    if participant is not None:
+        db.session.delete(participant)
+        db.session.commit()
+    return jsonify(status='ok')
