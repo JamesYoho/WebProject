@@ -40,3 +40,8 @@ export const apiGetDrawings = (matchId: number) => request<DrawingsToGuessRespon
 export const apiGetResults = (matchId: number) => request<MatchResultsResponse>(`/match/${matchId}/results`, 'GET');
 export const apiSubmitGuesses = (payload: SubmitGuessesPayload) => request<void>(`/match/${payload.matchId}/guesses`, 'POST', payload);
 export const apiSetUserRole = (role: 'player' | 'moderator') => request<User>('/auth/role', 'POST', { role });
+export const apiRematch = (matchId: number) =>
+    request<LobbyState>(`/match/${matchId}/rematch`, 'POST');
+
+export const apiLeaveMatch = (matchId: number) =>
+    request<{ status: string }>(`/match/${matchId}/leave`, 'POST');

@@ -41,6 +41,12 @@ export function getActiveMatchId(): number {
     return activeMatchId;
 }
 
+export function enterMatch(matchId: number): void {
+    activeMatchId = matchId;
+    sessionStorage.setItem('activeMatchId', String(matchId)); // keep if you persist matchId
+    navigateTo('lobby');
+}
+
 export function navigateTo(screen: ScreenName): void {
     stopLobbyPolling();
     cleanups.forEach(cleanup => cleanup());

@@ -31,7 +31,6 @@ export async function renderDrawPhase(container: HTMLElement, matchId: number): 
             </div>
             <div class="d-flex flex-wrap justify-content-center gap-2">
                 <button id="clear-btn" class="btn btn-secondary flex-fill">Clear Canvas</button>
-                <button id="next-btn" class="btn btn-danger flex-fill">Save & Next Prompt</button>
             </div>
         </div>
     `;
@@ -91,5 +90,4 @@ export async function renderDrawPhase(container: HTMLElement, matchId: number): 
 
     onScreenLeave(() => clearInterval(timer));
     document.getElementById('clear-btn')?.addEventListener('click', clearCanvas);
-    document.getElementById('next-btn')?.addEventListener('click', advanceRound);
 }
