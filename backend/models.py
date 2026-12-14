@@ -58,7 +58,7 @@ class Participant(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
     match_id: Mapped[int] = mapped_column(ForeignKey('matches.id'), nullable=False)
-    team_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    team_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     game_role: Mapped[GameRole] = mapped_column(Enum(GameRole, native_enum=False), nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="participations")
@@ -114,3 +114,8 @@ class RemovedPlayer(db.Model):
     __tablename__ = 'removed_players'
     match_id: Mapped[int] = mapped_column(ForeignKey('matches.id'), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), primary_key=True)
+
+class MatchRematch(db.Model):
+    __tablename__ = 'match_rematches'
+    old_match_id = db.Column(db.Integer, db.ForeignKey(Match.id), primary_key=True)
+    new_match_id = db.Column(db.Integer, db.ForeignKey(Match.id), nullable=False)

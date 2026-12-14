@@ -4,7 +4,7 @@ from collections import defaultdict
 from flask import Blueprint, request, jsonify, g, abort
 from models import (
     db, Match, Participant, Prompt, Drawing, Guess,
-    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer
+    MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer, MatchRematch
 )
 from sqlalchemy.sql import func
 
@@ -36,10 +36,11 @@ def owned_game(match_id):
 
 
 def get_teams_map(match):
-    """Group participants by team_id, deterministically ordered by user_id."""
+    """Group assigned participants by team_id, deterministically ordered by user_id."""
     teams = defaultdict(list)
     for p in match.participants:
-        teams[p.team_id].append(p)
+        if p.team_id is not None:
+            teams[p.team_id].append(p)
     for tid in teams:
         teams[tid].sort(key=lambda p: p.user_id)
     return dict(sorted(teams.items()))
@@ -47,8 +48,8 @@ def get_teams_map(match):
 
 def get_participant_and_teammate(match, user_id):
     me = next((p for p in match.participants if p.user_id == user_id), None)
-    if me is None:
-        return None, None
+    if me is None or me.team_id is None:
+        return me, None
     teammate = next(
         (p for p in match.participants if p.team_id == me.team_id and p.user_id != user_id),
         None
@@ -140,8 +141,8 @@ def set_word_bank():
         abort(403, description='Only moderators can change, add, or remove words.')
 
     raw_words = (request.get_json() or {}).get('words')
-    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 50:
-        abort(400, description='Enter 1–50 words.')
+    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 100:
+        abort(400, description='Enter 1–100 words.')
 
     cleaned = []
     seen = set()
@@ -204,16 +205,17 @@ def start_match(match_id: int):
     if match.status != MatchStatus.LOBBY:
         abort(409, description='This game has already started.')
 
-    teams = get_teams_map(match)
-    if len(match.participants) < 2 or len(match.participants) % 2 != 0:
-        abort(400, description='Teams of 2 are required. Wait for an even number of players (at least 2).')
+    unassigned = [p for p in match.participants if p.team_id is None]
+    if unassigned:
+        abort(400, description='Every player in the lobby must join a team before starting.')
 
-    # If a kick left uneven teams despite an even headcount, repack into clean teams of 2
-    if any(len(members) != 2 for members in teams.values()):
-        ordered = sorted(match.participants, key=lambda p: p.user_id)
-        for idx, p in enumerate(ordered):
-            p.team_id = idx // 2 + 1
-            p.game_role = GameRole.DRAWER if idx % 2 == 0 else GameRole.GUESSER
+    teams = get_teams_map(match)
+    if not teams or any(len(members) != 2 for members in teams.values()):
+        abort(400, description='Every team must have exactly 2 players before starting.')
+
+    for members in teams.values():
+        members[0].game_role = GameRole.DRAWER
+        members[1].game_role = GameRole.GUESSER
 
     data = request.get_json() or {}
     difficulty = int(data.get('difficulty', 1))
@@ -294,20 +296,11 @@ def join_match():
         abort(409, description='This game has already started.')
 
     if not existing:
-        # Fill the lowest team_id that currently has fewer than 2 players
-        team_counts = defaultdict(int)
-        for p in match.participants:
-            team_counts[p.team_id] += 1
-        team_id = 1
-        while team_counts[team_id] >= 2:
-            team_id += 1
-        role = GameRole.DRAWER if team_counts[team_id] == 0 else GameRole.GUESSER
-
         db.session.add(Participant(
             user_id=user_id,
             match_id=match.id,
-            team_id=team_id,
-            game_role=role
+            team_id=None,
+            game_role=GameRole.DRAWER
         ))
         db.session.commit()
 
@@ -325,7 +318,7 @@ def get_lobby(match_id: int):
             "teamId": p.team_id,
             "gameRole": p.game_role.value
         }
-        for p in sorted(match.participants, key=lambda x: (x.team_id, x.user_id))
+        for p in sorted(match.participants, key=lambda x: (x.team_id is None, x.team_id or 0, x.user_id))
     ]
     return jsonify({
         "match": {
@@ -472,6 +465,26 @@ def submit_guesses(match_id: int):
     db.session.commit()
     return jsonify({"status": "ok"})
 
+def serialize_team_rounds(match, members):
+    member_ids = {m.user_id for m in members}
+    team_drawings = [d for d in match.drawings if d.drawer_id in member_ids]
+    rounds = []
+    score = 0
+    for d in team_drawings:
+        guess_text = d.guess.guess_text if d.guess else "(No guess)"
+        is_correct = bool(d.guess and d.guess.is_correct)
+        if is_correct:
+            score += 1
+        rounds.append({
+            "promptWord": d.prompt.word,
+            "imageB64": d.image_b64,
+            "drawerUsername": d.drawer.username if d.drawer else "Player",
+            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
+            "guessText": guess_text,
+            "isCorrect": is_correct
+        })
+    return rounds, score
+
 
 @game_bp.route('/match/<int:match_id>/results', methods=['GET'])
 def get_results(match_id: int):
@@ -492,24 +505,7 @@ def get_results(match_id: int):
             "waitingForTeammate": teammate.user.username if teammate else "your teammate"
         })
 
-    # Build your team's round breakdown
-    my_member_ids = {m.user_id for m in my_members}
-    my_team_drawings = [d for d in match.drawings if d.drawer_id in my_member_ids]
-    rounds = []
-    my_score = 0
-    for d in my_team_drawings:
-        guess_text = d.guess.guess_text if d.guess else "(No guess)"
-        is_correct = bool(d.guess and d.guess.is_correct)
-        if is_correct:
-            my_score += 1
-        rounds.append({
-            "promptWord": d.prompt.word,
-            "imageB64": d.image_b64,
-            "drawerUsername": d.drawer.username if d.drawer else "Player",
-            "guesserUsername": d.guess.guesser.username if (d.guess and d.guess.guesser) else "Player",
-            "guessText": guess_text,
-            "isCorrect": is_correct
-        })
+    my_rounds, my_score = serialize_team_rounds(match, my_members)
 
     # Gate 3: Check whether all other teams have finished
     waiting_on_teams = []
@@ -519,14 +515,13 @@ def get_results(match_id: int):
         if not is_team_finished(match, settings, members):
             waiting_on_teams.append({"teamId": tid, "members": member_names})
             continue
-        m_ids = {m.user_id for m in members}
-        t_drawings = [d for d in match.drawings if d.drawer_id in m_ids]
-        t_score = sum(1 for d in t_drawings if d.guess and d.guess.is_correct)
+        t_rounds, t_score = serialize_team_rounds(match, members)
         leaderboard.append({
             "teamId": tid,
             "members": member_names,
             "score": t_score,
-            "total": len(t_drawings)
+            "total": len(t_rounds),
+            "rounds": t_rounds
         })
 
     all_finished = len(waiting_on_teams) == 0 and len(teams) > 0
@@ -539,14 +534,18 @@ def get_results(match_id: int):
         top_score = leaderboard[0]["score"]
         winning_team_ids = [row["teamId"] for row in leaderboard if row["score"] == top_score]
 
+    rematch_link = db.session.get(MatchRematch, match.id)
+
     return jsonify({
         "teamReady": True,
         "matchId": match.id,
+        "isHost": settings is not None and settings.owner_id == g.user.id,
+        "rematchMatchId": rematch_link.new_match_id if rematch_link else None,
         "myTeamId": me.team_id,
         "myTeamMembers": [m.user.username for m in my_members],
         "myTeamScore": my_score,
-        "myTeamTotal": len(my_team_drawings),
-        "rounds": rounds,
+        "myTeamTotal": len(my_rounds),
+        "rounds": my_rounds,
         "allTeamsFinished": all_finished,
         "completedTeams": len(teams) - len(waiting_on_teams),
         "totalTeams": len(teams),
@@ -554,3 +553,101 @@ def get_results(match_id: int):
         "winningTeamIds": winning_team_ids,
         "leaderboard": leaderboard if all_finished else []
     })
+
+@game_bp.route('/match/<int:match_id>/rematch', methods=['POST'])
+def create_rematch(match_id: int):
+    match, settings = owned_game(match_id)
+    if match.status != MatchStatus.FINISHED:
+        abort(409, description='Finish the current game before starting a rematch.')
+
+    existing_link = db.session.get(MatchRematch, match_id)
+    if existing_link is not None:
+        return get_lobby(existing_link.new_match_id)
+
+    code = generate_room_code()
+    while db.session.scalar(db.select(Match).filter_by(room_code=code)):
+        code = generate_room_code()
+
+    new_match = Match(room_code=code, status=MatchStatus.LOBBY)
+    db.session.add(new_match)
+    db.session.flush()
+
+    db.session.add(MatchSettings(
+        match_id=new_match.id,
+        owner_id=settings.owner_id,
+        prompt_ids=[],
+        difficulty=settings.difficulty,
+        draw_time=settings.draw_time,
+    ))
+
+    for p in sorted(match.participants, key=lambda x: (x.team_id is None, x.team_id or 0, x.user_id)):
+        db.session.add(Participant(
+            user_id=p.user_id,
+            match_id=new_match.id,
+            team_id=p.team_id,
+            game_role=p.game_role,
+        ))
+
+    db.session.add(MatchRematch(old_match_id=match.id, new_match_id=new_match.id))
+    db.session.commit()
+    return get_lobby(new_match.id)
+
+
+@game_bp.route('/match/<int:match_id>/leave', methods=['POST'])
+def leave_lobby(match_id: int):
+    match = db.get_or_404(Match, match_id)
+    settings = db.session.get(MatchSettings, match_id)
+    if match.status != MatchStatus.LOBBY:
+        abort(409, description='You can only leave while in the lobby.')
+    if settings and settings.owner_id == g.user.id:
+        abort(400, description='The host cannot leave their own lobby.')
+
+    participant = db.session.scalar(
+        db.select(Participant).filter_by(match_id=match_id, user_id=g.user.id)
+    )
+    if participant is not None:
+        db.session.delete(participant)
+        db.session.commit()
+    return jsonify(status='ok')
+
+
+@game_bp.route('/match/<int:match_id>/team', methods=['POST', 'DELETE'])
+def update_team(match_id: int):
+    match = db.get_or_404(Match, match_id)
+    if match.status != MatchStatus.LOBBY:
+        abort(409, description='You can only change teams while in the lobby.')
+
+    me = next((p for p in match.participants if p.user_id == g.user.id), None)
+    if me is None:
+        abort(403, description='Join this game first.')
+
+    data = request.get_json(silent=True) or {}
+
+    if request.method == 'DELETE' or ('teamId' in data and data['teamId'] is None and not data.get('newTeam')):
+        me.team_id = None
+        me.game_role = GameRole.DRAWER
+        db.session.commit()
+        return get_lobby(match_id)
+
+    if data.get('newTeam'):
+        used_teams = {p.team_id for p in match.participants if p.team_id is not None}
+        target_team_id = 1
+        while target_team_id in used_teams:
+            target_team_id += 1
+        me.team_id = target_team_id
+        me.game_role = GameRole.DRAWER
+        db.session.commit()
+        return get_lobby(match_id)
+
+    raw_team_id = data.get('teamId')
+    if not isinstance(raw_team_id, int) or isinstance(raw_team_id, bool) or raw_team_id < 1:
+        abort(400, description='Invalid team selection.')
+
+    others = [p for p in match.participants if p.team_id == raw_team_id and p.user_id != g.user.id]
+    if len(others) >= 2:
+        abort(409, description=f'Team {raw_team_id} is already full.')
+
+    me.team_id = raw_team_id
+    me.game_role = GameRole.DRAWER if len(others) == 0 else GameRole.GUESSER
+    db.session.commit()
+    return get_lobby(match_id)
