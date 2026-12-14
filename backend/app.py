@@ -6,7 +6,7 @@ import click
 from werkzeug.security import generate_password_hash
 from werkzeug.exceptions import HTTPException
 from flask import Flask, jsonify, send_from_directory, abort
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from models import db, Prompt, User, UserRole
 from routes_auth import auth_bp
@@ -46,8 +46,37 @@ db.init_app(app)
 app.register_blueprint(auth_bp)
 app.register_blueprint(game_bp)
 
+def ensure_nullable_team_id():
+    """Migrate legacy SQLite participants.team_id NOT NULL column to nullable."""
+    cols = db.session.execute(text("PRAGMA table_info(participants)")).fetchall()
+    team_col = next((c for c in cols if c[1] == 'team_id'), None)
+    if team_col and team_col[3] == 1:
+        db.session.execute(text("PRAGMA foreign_keys=OFF"))
+        db.session.execute(text("""
+            CREATE TABLE participants_new (
+                id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL,
+                match_id INTEGER NOT NULL,
+                team_id INTEGER,
+                game_role VARCHAR(7) NOT NULL,
+                PRIMARY KEY (id),
+                FOREIGN KEY(user_id) REFERENCES users (id),
+                FOREIGN KEY(match_id) REFERENCES matches (id)
+            )
+        """))
+        db.session.execute(text(
+            "INSERT INTO participants_new (id, user_id, match_id, team_id, game_role) "
+            "SELECT id, user_id, match_id, team_id, game_role FROM participants"
+        ))
+        db.session.execute(text("DROP TABLE participants"))
+        db.session.execute(text("ALTER TABLE participants_new RENAME TO participants"))
+        db.session.execute(text("PRAGMA foreign_keys=ON"))
+        db.session.commit()
+
+
 with app.app_context():
     db.create_all()
+    ensure_nullable_team_id()
     # Seed 3 starter prompts if DB is empty
     if not db.session.scalar(db.select(Prompt)):
         db.session.add_all([

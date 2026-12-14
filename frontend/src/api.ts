@@ -45,3 +45,12 @@ export const apiRematch = (matchId: number) =>
 
 export const apiLeaveMatch = (matchId: number) =>
     request<{ status: string }>(`/match/${matchId}/leave`, 'POST');
+
+export const apiJoinTeam = (matchId: number, teamId: number) =>
+    request<LobbyState>(`/match/${matchId}/team`, 'POST', { teamId });
+
+export const apiJoinNewTeam = (matchId: number) =>
+    request<LobbyState>(`/match/${matchId}/team`, 'POST', { newTeam: true });
+
+export const apiLeaveTeam = (matchId: number) =>
+    request<LobbyState>(`/match/${matchId}/team`, 'DELETE');
