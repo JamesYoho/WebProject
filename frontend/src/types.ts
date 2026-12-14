@@ -30,7 +30,7 @@ export interface Match {
 export interface Participant {
     userId: number;
     username: string;
-    teamId: number;
+    teamId: number | null;
     gameRole: GameRole;
 }
 

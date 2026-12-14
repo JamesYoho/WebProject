@@ -36,10 +36,11 @@ def owned_game(match_id):
 
 
 def get_teams_map(match):
-    """Group participants by team_id, deterministically ordered by user_id."""
+    """Group assigned participants by team_id, deterministically ordered by user_id."""
     teams = defaultdict(list)
     for p in match.participants:
-        teams[p.team_id].append(p)
+        if p.team_id is not None:
+            teams[p.team_id].append(p)
     for tid in teams:
         teams[tid].sort(key=lambda p: p.user_id)
     return dict(sorted(teams.items()))
@@ -47,8 +48,8 @@ def get_teams_map(match):
 
 def get_participant_and_teammate(match, user_id):
     me = next((p for p in match.participants if p.user_id == user_id), None)
-    if me is None:
-        return None, None
+    if me is None or me.team_id is None:
+        return me, None
     teammate = next(
         (p for p in match.participants if p.team_id == me.team_id and p.user_id != user_id),
         None
@@ -204,16 +205,17 @@ def start_match(match_id: int):
     if match.status != MatchStatus.LOBBY:
         abort(409, description='This game has already started.')
 
-    teams = get_teams_map(match)
-    if len(match.participants) < 2 or len(match.participants) % 2 != 0:
-        abort(400, description='Teams of 2 are required. Wait for an even number of players (at least 2).')
+    unassigned = [p for p in match.participants if p.team_id is None]
+    if unassigned:
+        abort(400, description='Every player in the lobby must join a team before starting.')
 
-    # If a kick left uneven teams despite an even headcount, repack into clean teams of 2
-    if any(len(members) != 2 for members in teams.values()):
-        ordered = sorted(match.participants, key=lambda p: p.user_id)
-        for idx, p in enumerate(ordered):
-            p.team_id = idx // 2 + 1
-            p.game_role = GameRole.DRAWER if idx % 2 == 0 else GameRole.GUESSER
+    teams = get_teams_map(match)
+    if not teams or any(len(members) != 2 for members in teams.values()):
+        abort(400, description='Every team must have exactly 2 players before starting.')
+
+    for members in teams.values():
+        members[0].game_role = GameRole.DRAWER
+        members[1].game_role = GameRole.GUESSER
 
     data = request.get_json() or {}
     difficulty = int(data.get('difficulty', 1))
@@ -294,20 +296,11 @@ def join_match():
         abort(409, description='This game has already started.')
 
     if not existing:
-        # Fill the lowest team_id that currently has fewer than 2 players
-        team_counts = defaultdict(int)
-        for p in match.participants:
-            team_counts[p.team_id] += 1
-        team_id = 1
-        while team_counts[team_id] >= 2:
-            team_id += 1
-        role = GameRole.DRAWER if team_counts[team_id] == 0 else GameRole.GUESSER
-
         db.session.add(Participant(
             user_id=user_id,
             match_id=match.id,
-            team_id=team_id,
-            game_role=role
+            team_id=None,
+            game_role=GameRole.DRAWER
         ))
         db.session.commit()
 
@@ -325,7 +318,7 @@ def get_lobby(match_id: int):
             "teamId": p.team_id,
             "gameRole": p.game_role.value
         }
-        for p in sorted(match.participants, key=lambda x: (x.team_id, x.user_id))
+        for p in sorted(match.participants, key=lambda x: (x.team_id is None, x.team_id or 0, x.user_id))
     ]
     return jsonify({
         "match": {
@@ -587,7 +580,7 @@ def create_rematch(match_id: int):
         draw_time=settings.draw_time,
     ))
 
-    for p in sorted(match.participants, key=lambda x: (x.team_id, x.user_id)):
+    for p in sorted(match.participants, key=lambda x: (x.team_id is None, x.team_id or 0, x.user_id)):
         db.session.add(Participant(
             user_id=p.user_id,
             match_id=new_match.id,
@@ -616,3 +609,45 @@ def leave_lobby(match_id: int):
         db.session.delete(participant)
         db.session.commit()
     return jsonify(status='ok')
+
+
+@game_bp.route('/match/<int:match_id>/team', methods=['POST', 'DELETE'])
+def update_team(match_id: int):
+    match = db.get_or_404(Match, match_id)
+    if match.status != MatchStatus.LOBBY:
+        abort(409, description='You can only change teams while in the lobby.')
+
+    me = next((p for p in match.participants if p.user_id == g.user.id), None)
+    if me is None:
+        abort(403, description='Join this game first.')
+
+    data = request.get_json(silent=True) or {}
+
+    if request.method == 'DELETE' or ('teamId' in data and data['teamId'] is None and not data.get('newTeam')):
+        me.team_id = None
+        me.game_role = GameRole.DRAWER
+        db.session.commit()
+        return get_lobby(match_id)
+
+    if data.get('newTeam'):
+        used_teams = {p.team_id for p in match.participants if p.team_id is not None}
+        target_team_id = 1
+        while target_team_id in used_teams:
+            target_team_id += 1
+        me.team_id = target_team_id
+        me.game_role = GameRole.DRAWER
+        db.session.commit()
+        return get_lobby(match_id)
+
+    raw_team_id = data.get('teamId')
+    if not isinstance(raw_team_id, int) or isinstance(raw_team_id, bool) or raw_team_id < 1:
+        abort(400, description='Invalid team selection.')
+
+    others = [p for p in match.participants if p.team_id == raw_team_id and p.user_id != g.user.id]
+    if len(others) >= 2:
+        abort(409, description=f'Team {raw_team_id} is already full.')
+
+    me.team_id = raw_team_id
+    me.game_role = GameRole.DRAWER if len(others) == 0 else GameRole.GUESSER
+    db.session.commit()
+    return get_lobby(match_id)

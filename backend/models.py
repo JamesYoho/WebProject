@@ -58,7 +58,7 @@ class Participant(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id'), nullable=False)
     match_id: Mapped[int] = mapped_column(ForeignKey('matches.id'), nullable=False)
-    team_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    team_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     game_role: Mapped[GameRole] = mapped_column(Enum(GameRole, native_enum=False), nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="participations")
