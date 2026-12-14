@@ -56,6 +56,9 @@ def write_seed_words(words):
     temporary_file.replace(SEED_WORDS)
 
 
+app.config['WRITE_SEED_WORDS'] = write_seed_words
+
+
 def ensure_nullable_team_id():
     """Migrate legacy SQLite participants.team_id NOT NULL column to nullable."""
     cols = db.session.execute(text("PRAGMA table_info(participants)")).fetchall()
