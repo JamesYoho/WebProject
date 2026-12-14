@@ -1,7 +1,7 @@
 import random
 import string
 from collections import defaultdict
-from flask import Blueprint, request, jsonify, g, abort
+from flask import Blueprint, request, jsonify, g, abort, current_app
 from models import (
     db, Match, Participant, Prompt, Drawing, Guess,
     MatchStatus, GameRole, UserRole, MatchSettings, RemovedPlayer, MatchRematch
@@ -179,6 +179,16 @@ def set_word_bank():
         else:
             db.session.add(Prompt(word=item["word"], difficulty=item["difficulty"]))
 
+    # Flush first so database constraints are checked before replacing the seed file.
+    db.session.flush()
+    write_seed = current_app.config.get('WRITE_SEED_WORDS')
+    if write_seed:
+        try:
+            write_seed(cleaned)
+        except OSError:
+            db.session.rollback()
+            current_app.logger.exception('Could not update seed_words.json')
+            abort(500, description='Could not save the word bank to seed_words.json.')
     db.session.commit()
     return jsonify(status='ok', words=cleaned)
 

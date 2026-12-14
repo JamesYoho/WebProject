@@ -30,7 +30,15 @@ The lobby refreshes every two seconds. The host starts the game for everyone; dr
 
 ## Existing databases
 
-Keep your existing `instance/pictionary.db` when applying the code to your own checkout. Startup adds two new tables (`match_settings` and `removed_players`) without deleting existing records. Existing matches have no owner/settings: create a new game for the moderator workflow. The included database is the original empty starter database.
+The shared word bank is stored in `seed_words.json`. On startup, Flask adds shared clues missing from the database and adds local-only clues to the file. It matches clue text regardless of capitalization. Each copy keeps its existing difficulty for clues present in both places. Deleting a clue from one place brings it back on restart if it still exists in the other. Commit and push changes to `seed_words.json` to share them.
+
+After editing clues in the Moderator Dashboard, run this from `backend` to update the shared file. Commit `seed_words.json` to share the changes.
+
+```sh
+python -m flask --app app export-words
+```
+
+Keep your existing `instance/pictionary.db` when applying the code to your own checkout. Startup adds missing tables without deleting existing records. The SQLite database is ignored by Git.
 
 Login now uses a signed session cookie, and backend identity comes from that cookie rather than request user IDs. Old localStorage login data alone is no longer enough; log in again. A secret is generated in `instance/session.key`; keep it private and stable. Alternatively set `SECRET_KEY`. Use `COOKIE_SECURE=1` when serving over HTTPS. The bundled Flask debug server and Vite proxy are for local development.
 
