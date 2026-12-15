@@ -1,5 +1,9 @@
 [
   {
+    "word": "Apple",
+    "difficulty": 1
+  },
+  {
     "word": "Bird",
     "difficulty": 1
   },
@@ -29,10 +33,6 @@
   },
   {
     "word": "Chair",
-    "difficulty": 1
-  },
-  {
-    "word": "Couch",
     "difficulty": 1
   },
   {
