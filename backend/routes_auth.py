@@ -31,14 +31,13 @@ def login():
     user = db.session.scalar(db.select(User).filter_by(username=username))
     if user is None:
         abort(401, description='Invalid username')
-    if not check_password_hash(user.password_hash, password):
+    if not user.password_hash or not check_password_hash(user.password_hash, password):
         abort(401, description='Invalid password')
     session.clear()
     session['user_id'] = user.id
     return jsonify(user_json(user))
 
 @auth_bp.route('/join', methods=['POST'])
-
 def join():
     data = request.get_json() or {}
     username = str(data.get('username', '')).strip()
@@ -49,9 +48,11 @@ def join():
         user = User(username=username, role=UserRole.PLAYER)
         db.session.add(user)
         db.session.commit()
+    elif user.role == UserRole.MODERATOR:
+        abort(403, description='Use Admin login for moderator accounts.')
     session.clear()
     session['user_id'] = user.id
-    return jsonify(user_json(user))    
+    return jsonify(user_json(user))
 
 # @auth_bp.route('/role', methods=['POST'])
 # def set_role():
