@@ -19,7 +19,7 @@
 
 - **James:** *Designed the inital game concept and the codebase structure. Created all the major game functionality (backend and frontend), this includes the screens for the lobby setup, canvas drawing, guessing, and scoring along with all of the backend neccessary to support those pieces of game functionality (this development was done with AI assistance). I also added the ability to replay a lobby and allowed users to switch teams once they are in a lobby. I also made a few bug fixes and quality of life improvements (with AI assistance).*
 - **Cole:** *Implemented admin functionality/differentiation between users, implemented database for words, implemented persistence for words, wrote all words for game. AI was used as a part of database implementation and basic admin functionality, and used to figure out how to have working word persistence.*
-- **Tim:** *[List features implemented, e.g., lobby/team management, scorecard, testing, deployment. Note which parts used AI assistance.]*
+- **Tim:** *Improved host lobby design. Removed password requirement for regular users. Added login page for admin users. Brainstormed words to add to database. Project submission.*
 
 ---
 
@@ -27,9 +27,9 @@
 
 | Team Member | Oct 11-17 | Oct 18-24 | Oct 25-31 | Nov 1-7 | Nov 8-14 | Nov 15-21 | Nov 22-28 | Nov 29-Dec 5 | Dec 6-12 | Dec 13-14| Total |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| James | 0.5 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 4 | 4 | **12.5** |
-| Cole | 0.5 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 2.5 | 2 | **7.5** |
-| Tim | 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | **2** |
+| James | 0.5 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 4 | 4.5 | **13** |
+| Cole | 0.5 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 2.5 | 2.5 | **8** |
+| Tim | 0.5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2.5 | **5** |
 
 ---
 
