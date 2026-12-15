@@ -22,6 +22,7 @@ export interface WordBankItem {
     difficulty: 1 | 2 | 3;
 }
 export const apiLogin = (username: string, password: string) => request<User>('/auth/login', 'POST', { username, password });
+export const apiJoin = (username: string) => request<User>('/auth/join', 'POST', { username });
 export const apiMe = () => request<User>('/auth/me');
 export const apiLogout = () => request<void>('/auth/logout', 'POST');
 export const apiCreateMatch = (_userId: number) => request<LobbyState>('/match/create', 'POST', {});

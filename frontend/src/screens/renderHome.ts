@@ -1,26 +1,68 @@
 import { escapeHtml, errorText } from '../ui';
-import { apiLogin, apiCreateMatch, apiJoinMatch, apiLogout } from '../api';
+import { apiLogin, apiJoin, apiCreateMatch, apiJoinMatch, apiLogout } from '../api';
 import { getCurrentUser, saveUser, logout } from '../auth';
 import { navigateTo, setActiveMatchId } from '../main';
 
+
+let adminLogin = false;
 export function renderHome(container: HTMLElement): void {
     const user = getCurrentUser();
 
-    // 1. NOT LOGGED IN
-    if (!user) {
+    if (user === null) {
+        // 1. NOT LOGGED IN - regular login
+        if (!adminLogin) {
+            container.innerHTML = `
+                <div class="card bg-dark text-light border-secondary p-4 mx-auto" style="max-width: 420px;">
+                    <h2 class="mb-3 text-center fw-bold">Blitz Pictionary</h2>
+                    <form id="username-form">
+                        <div class="mb-3">
+                            <label class="form-label text-secondary">Username</label>
+                            <input id="username-input" class="form-control bg-dark text-light border-secondary" required placeholder="Enter any username" />
+                        </div>
+                        <p id="login-error" class="text-danger small" role="alert"></p>
+                        <button type="submit" class="btn w-100 fw-bold" style="background-color: #E50914; color: white; border: none;">Join</button>
+                    </form>
+                    <hr style="border: 0; border-top: 1px solid #495057; margin: 12px 0;">
+                    <button id="join-btn" type="button" class="btn w-100 text-light border-secondary"> Admin login </button>
+                </div>
+            `;
+
+            const form = document.getElementById('username-form') as HTMLFormElement;
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = (document.getElementById('username-input') as HTMLInputElement).value;
+                try {
+                    const loggedInUser = await apiJoin(username);
+                    saveUser(loggedInUser);
+                    navigateTo('home');
+                } catch (error) {
+                    document.getElementById('login-error')!.textContent = errorText(error);
+                }
+            });
+            const joinBtn = document.getElementById('join-btn') as HTMLButtonElement;
+            joinBtn.addEventListener('click', function (e) {
+                adminLogin = true;
+                navigateTo('home');
+            });
+            return;
+        }
+
+        // 2. ADMIN LOG IN
         container.innerHTML = `
             <div class="card bg-dark text-light border-secondary p-4 mx-auto" style="max-width: 420px;">
                 <h2 class="mb-3 text-center fw-bold">Blitz Pictionary</h2>
                 <form id="login-form">
                     <div class="mb-3">
                         <label class="form-label text-secondary">Username</label>
-                        <input id="username-input" class="form-control bg-dark text-light border-secondary" required placeholder="Enter any username" />
+                        <input id="username-input" class="form-control bg-dark text-light border-secondary" required placeholder="Enter admin username" />
                     </div>
                     <label class="form-label text-secondary" for="password-input">Password</label>
                     <input id="password-input" type="password" class="form-control bg-dark text-light border-secondary mb-3" required autocomplete="current-password" />
                     <p id="login-error" class="text-danger small" role="alert"></p>
-                    <button type="submit" class="btn w-100 fw-bold" style="background-color: #E50914; color: white; border: none;">Login / Quick Register</button>
+                    <button type="submit" class="btn w-100 fw-bold" style="background-color: #E50914; color: white; border: none;">Login as Admin</button>
                 </form>
+                <hr style="border: 0; border-top: 1px solid #495057; margin: 12px 0;">
+                <button id="back-btn" type="button" class="btn w-100 text-light border-secondary"> Back to Join page </button>
             </div>
         `;
 
@@ -37,8 +79,14 @@ export function renderHome(container: HTMLElement): void {
                 document.getElementById('login-error')!.textContent = errorText(error);
             }
         });
+        const backBtn = document.getElementById('back-btn') as HTMLButtonElement;
+        backBtn.addEventListener('click', function (e) {
+            adminLogin = false;
+            navigateTo('home');
+        });
         return;
     }
+    
 
     // 2. LOGGED IN AS MODERATOR
     if (user.role === 'moderator') {
