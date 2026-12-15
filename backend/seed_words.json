@@ -4,6 +4,14 @@
     "difficulty": 1
   },
   {
+    "word": "Boots",
+    "difficulty": 1
+  },
+  {
+    "word": "Bottle",
+    "difficulty": 1
+  },
+  {
     "word": "Car",
     "difficulty": 1
   },
@@ -12,7 +20,19 @@
     "difficulty": 1
   },
   {
+    "word": "Chair",
+    "difficulty": 1
+  },
+  {
+    "word": "Cow",
+    "difficulty": 1
+  },
+  {
     "word": "Dog",
+    "difficulty": 1
+  },
+  {
+    "word": "Dress",
     "difficulty": 1
   },
   {
@@ -20,7 +40,39 @@
     "difficulty": 1
   },
   {
+    "word": "Flashlight",
+    "difficulty": 1
+  },
+  {
+    "word": "Flip flop",
+    "difficulty": 1
+  },
+  {
+    "word": "Fork",
+    "difficulty": 1
+  },
+  {
+    "word": "Hammer",
+    "difficulty": 1
+  },
+  {
+    "word": "Hand",
+    "difficulty": 1
+  },
+  {
+    "word": "Knife",
+    "difficulty": 1
+  },
+  {
+    "word": "Lightbulb",
+    "difficulty": 1
+  },
+  {
     "word": "Moon",
+    "difficulty": 1
+  },
+  {
+    "word": "Pants",
     "difficulty": 1
   },
   {
@@ -36,11 +88,27 @@
     "difficulty": 1
   },
   {
+    "word": "Shoes",
+    "difficulty": 1
+  },
+  {
     "word": "Skateboard",
     "difficulty": 1
   },
   {
     "word": "Snake",
+    "difficulty": 1
+  },
+  {
+    "word": "Socks",
+    "difficulty": 1
+  },
+  {
+    "word": "Spear",
+    "difficulty": 1
+  },
+  {
+    "word": "Spoon",
     "difficulty": 1
   },
   {
@@ -52,8 +120,20 @@
     "difficulty": 1
   },
   {
+    "word": "Table",
+    "difficulty": 1
+  },
+  {
     "word": "Television",
     "difficulty": 1
+  },
+  {
+    "word": "Torch",
+    "difficulty": 1
+  },
+  {
+    "word": "Ant",
+    "difficulty": 2
   },
   {
     "word": "Bat",
@@ -72,11 +152,31 @@
     "difficulty": 2
   },
   {
+    "word": "Bus",
+    "difficulty": 2
+  },
+  {
+    "word": "Campfire",
+    "difficulty": 2
+  },
+  {
+    "word": "Canyon",
+    "difficulty": 2
+  },
+  {
     "word": "Computer",
     "difficulty": 2
   },
   {
-    "word": "Couch",
+    "word": "Cowboy",
+    "difficulty": 2
+  },
+  {
+    "word": "Cowboy hat",
+    "difficulty": 2
+  },
+  {
+    "word": "Crab",
     "difficulty": 2
   },
   {
@@ -84,7 +184,27 @@
     "difficulty": 2
   },
   {
+    "word": "Dice",
+    "difficulty": 2
+  },
+  {
+    "word": "Dolphin",
+    "difficulty": 2
+  },
+  {
+    "word": "Drums",
+    "difficulty": 2
+  },
+  {
+    "word": "Frog",
+    "difficulty": 2
+  },
+  {
     "word": "Guitar",
+    "difficulty": 2
+  },
+  {
+    "word": "Hair",
     "difficulty": 2
   },
   {
@@ -92,7 +212,15 @@
     "difficulty": 2
   },
   {
+    "word": "Horse",
+    "difficulty": 2
+  },
+  {
     "word": "House",
+    "difficulty": 2
+  },
+  {
+    "word": "Lizard",
     "difficulty": 2
   },
   {
@@ -100,7 +228,23 @@
     "difficulty": 2
   },
   {
+    "word": "Smore",
+    "difficulty": 2
+  },
+  {
+    "word": "Sneeze",
+    "difficulty": 2
+  },
+  {
     "word": "Soccer Ball",
+    "difficulty": 2
+  },
+  {
+    "word": "Superhero",
+    "difficulty": 2
+  },
+  {
+    "word": "Tent",
     "difficulty": 2
   },
   {
@@ -108,11 +252,63 @@
     "difficulty": 3
   },
   {
+    "word": "Baby",
+    "difficulty": 3
+  },
+  {
+    "word": "Baseball",
+    "difficulty": 3
+  },
+  {
+    "word": "Batman",
+    "difficulty": 3
+  },
+  {
+    "word": "Board Game",
+    "difficulty": 3
+  },
+  {
+    "word": "Buffalo",
+    "difficulty": 3
+  },
+  {
+    "word": "Castle",
+    "difficulty": 3
+  },
+  {
     "word": "Church",
     "difficulty": 3
   },
   {
+    "word": "Crosshair",
+    "difficulty": 3
+  },
+  {
     "word": "Dance",
+    "difficulty": 3
+  },
+  {
+    "word": "Deck of Cards",
+    "difficulty": 3
+  },
+  {
+    "word": "Disco Ball",
+    "difficulty": 3
+  },
+  {
+    "word": "Dragon",
+    "difficulty": 3
+  },
+  {
+    "word": "Dream",
+    "difficulty": 3
+  },
+  {
+    "word": "Florida",
+    "difficulty": 3
+  },
+  {
+    "word": "Golf",
     "difficulty": 3
   },
   {
@@ -124,7 +320,23 @@
     "difficulty": 3
   },
   {
+    "word": "Jet",
+    "difficulty": 3
+  },
+  {
     "word": "Knight",
+    "difficulty": 3
+  },
+  {
+    "word": "Lawn mower",
+    "difficulty": 3
+  },
+  {
+    "word": "Muscles",
+    "difficulty": 3
+  },
+  {
+    "word": "Peacock",
     "difficulty": 3
   },
   {
@@ -136,7 +348,35 @@
     "difficulty": 3
   },
   {
+    "word": "Power strip",
+    "difficulty": 3
+  },
+  {
+    "word": "Praying Mantis",
+    "difficulty": 3
+  },
+  {
     "word": "Sloth",
+    "difficulty": 3
+  },
+  {
+    "word": "Spurs",
+    "difficulty": 3
+  },
+  {
+    "word": "Student",
+    "difficulty": 3
+  },
+  {
+    "word": "Sunset",
+    "difficulty": 3
+  },
+  {
+    "word": "Texas",
+    "difficulty": 3
+  },
+  {
+    "word": "The Flash",
     "difficulty": 3
   },
   {
@@ -144,7 +384,19 @@
     "difficulty": 3
   },
   {
+    "word": "Train",
+    "difficulty": 3
+  },
+  {
     "word": "Trap",
+    "difficulty": 3
+  },
+  {
+    "word": "Treehouse",
+    "difficulty": 3
+  },
+  {
+    "word": "Trolley Problem",
     "difficulty": 3
   }
 ]

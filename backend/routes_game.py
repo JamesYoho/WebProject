@@ -141,8 +141,8 @@ def set_word_bank():
         abort(403, description='Only moderators can change, add, or remove words.')
 
     raw_words = (request.get_json() or {}).get('words')
-    if not isinstance(raw_words, list) or not 1 <= len(raw_words) <= 100:
-        abort(400, description='Enter 1–100 words.')
+    if not isinstance(raw_words, list) or not raw_words:
+        abort(400, description='Enter at least one word.')
 
     cleaned = []
     seen = set()
