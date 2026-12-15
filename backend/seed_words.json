@@ -4,11 +4,19 @@
     "difficulty": 1
   },
   {
+    "word": "Book",
+    "difficulty": 1
+  },
+  {
     "word": "Boots",
     "difficulty": 1
   },
   {
     "word": "Bottle",
+    "difficulty": 1
+  },
+  {
+    "word": "Bug",
     "difficulty": 1
   },
   {
@@ -21,6 +29,10 @@
   },
   {
     "word": "Chair",
+    "difficulty": 1
+  },
+  {
+    "word": "Couch",
     "difficulty": 1
   },
   {
@@ -60,6 +72,10 @@
     "difficulty": 1
   },
   {
+    "word": "Helmet",
+    "difficulty": 1
+  },
+  {
     "word": "Knife",
     "difficulty": 1
   },
@@ -77,6 +93,10 @@
   },
   {
     "word": "Pie",
+    "difficulty": 1
+  },
+  {
+    "word": "Pillow",
     "difficulty": 1
   },
   {
@@ -220,7 +240,15 @@
     "difficulty": 2
   },
   {
+    "word": "Ladybug",
+    "difficulty": 2
+  },
+  {
     "word": "Lizard",
+    "difficulty": 2
+  },
+  {
+    "word": "Rocket",
     "difficulty": 2
   },
   {
@@ -296,11 +324,23 @@
     "difficulty": 3
   },
   {
+    "word": "Dr. Dickinson",
+    "difficulty": 3
+  },
+  {
     "word": "Dragon",
     "difficulty": 3
   },
   {
     "word": "Dream",
+    "difficulty": 3
+  },
+  {
+    "word": "Farm",
+    "difficulty": 3
+  },
+  {
+    "word": "Fireworks",
     "difficulty": 3
   },
   {
@@ -317,6 +357,10 @@
   },
   {
     "word": "Hospital",
+    "difficulty": 3
+  },
+  {
+    "word": "James Yoho",
     "difficulty": 3
   },
   {
@@ -397,6 +441,10 @@
   },
   {
     "word": "Trolley Problem",
+    "difficulty": 3
+  },
+  {
+    "word": "Windmill",
     "difficulty": 3
   }
 ]
